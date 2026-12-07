@@ -20,6 +20,25 @@ export type Gear = {
   photoPath?: string;
   /** Signed URL for the photo, filled in by the store. */
   photoUrl?: string;
+  /** Catalog product this gear was picked from, if any. */
+  catalogProductId?: string;
+};
+
+export type CatalogProduct = {
+  id: string;
+  source: 'sample' | 'avantlink';
+  type: GearType;
+  brand: string;
+  model: string;
+  modelYear?: number;
+  sizes: string[];
+  /** Per-size specs, e.g. { '157W': { waist: '262 mm' } }. */
+  sizeSpecs: Record<string, { waist?: string }>;
+  flex?: number;
+  profile?: string;
+  shape?: string;
+  terrain?: string;
+  imageUrl?: string;
 };
 
 export type Conditions = 'powder' | 'groomers' | 'ice' | 'slush' | 'park';

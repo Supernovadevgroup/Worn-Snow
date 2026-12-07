@@ -12,7 +12,7 @@ import {
 import { AppState, Platform } from 'react-native';
 
 import { mockCare, mockGear, mockRideDays } from './mock';
-import type { CareEvent, CareKind, Conditions, Gear, GearType, Resort, RideDay } from './types';
+import type { CatalogProduct, CareEvent, CareKind, Conditions, Gear, GearType, Resort, RideDay } from './types';
 import { todayISO } from '@/lib/gear';
 import { supabase } from '@/lib/supabase';
 
@@ -39,6 +39,8 @@ type Store = {
   addRideDay: (r: NewRideDay) => Promise<'synced' | 'saved-offline'>;
   markCare: (gearId: string, kind: CareKind) => Promise<void>;
   loadSample: () => Promise<void>;
+  /** Search the gear catalog by brand/model words, optionally within one category. */
+  searchCatalog: (query: string, type?: GearType) => Promise<CatalogProduct[]>;
   retry: () => void;
 };
 
@@ -67,7 +69,42 @@ type GearRow = {
   retired_at: string | null;
   notes: string | null;
   photo_path: string | null;
+  catalog_product_id: string | null;
 };
+
+type CatalogRow = {
+  id: string;
+  source: CatalogProduct['source'];
+  type: GearType;
+  brand: string;
+  model: string;
+  model_year: number | null;
+  sizes: string[];
+  size_specs: Record<string, { waist?: string }> | null;
+  flex: number | null;
+  profile: string | null;
+  shape: string | null;
+  terrain: string | null;
+  image_url: string | null;
+};
+
+const fromCatalog = (r: CatalogRow): CatalogProduct => ({
+  id: r.id,
+  source: r.source,
+  type: r.type,
+  brand: r.brand,
+  model: r.model,
+  modelYear: r.model_year ?? undefined,
+  sizes: r.sizes ?? [],
+  sizeSpecs: r.size_specs ?? {},
+  flex: r.flex ?? undefined,
+  profile: r.profile ?? undefined,
+  shape: r.shape ?? undefined,
+  terrain: r.terrain ?? undefined,
+  imageUrl: r.image_url ?? undefined,
+});
+
+const CATALOG_SELECT = 'id, source, type, brand, model, model_year, sizes, size_specs, flex, profile, shape, terrain, image_url';
 
 type RideDayRow = {
   id: string;
@@ -100,6 +137,7 @@ const fromGear = (r: GearRow): Gear => ({
   retiredAt: r.retired_at ?? undefined,
   notes: r.notes ?? undefined,
   photoPath: r.photo_path ?? undefined,
+  catalogProductId: r.catalog_product_id ?? undefined,
 });
 
 const blank = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
@@ -120,6 +158,7 @@ function toGearPatch(g: Partial<GearInput>): Record<string, unknown> {
   if ('estLifespanDays' in g) out.est_lifespan_days = g.estLifespanDays;
   if ('retiredAt' in g) out.retired_at = g.retiredAt ?? null;
   if ('notes' in g) out.notes = blank(g.notes);
+  if ('catalogProductId' in g) out.catalog_product_id = g.catalogProductId ?? null;
   return out;
 }
 
@@ -409,6 +448,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await loadAll();
   }, [loadAll]);
 
+  const searchCatalog = useCallback(async (query: string, type?: GearType) => {
+    let q = supabase.from('catalog_products').select(CATALOG_SELECT);
+    if (type) q = q.eq('type', type);
+    // Every word must match the brand or the model. Strip characters PostgREST filters treat specially.
+    const words = query
+      .toLowerCase()
+      .replace(/[^a-z0-9.\-/ ]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 4);
+    for (const w of words) q = q.or(`brand.ilike.%${w}%,model.ilike.%${w}%`);
+    const { data, error: e } = await q.order('brand').order('model').limit(40);
+    fail(e);
+    return (data as CatalogRow[]).map(fromCatalog);
+  }, []);
+
   const rideDays = useMemo(() => [...syncedDays, ...outbox.map(outboxToRideDay)], [syncedDays, outbox]);
 
   const value = useMemo<Store>(
@@ -427,9 +482,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addRideDay,
       markCare,
       loadSample,
+      searchCatalog,
       retry: () => setAttempt((n) => n + 1),
     }),
-    [status, error, offline, outbox.length, resorts, gear, rideDays, care, addGear, updateGear, setRetired, addRideDay, markCare, loadSample],
+    [status, error, offline, outbox.length, resorts, gear, rideDays, care, addGear, updateGear, setRetired, addRideDay, markCare, loadSample, searchCatalog],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

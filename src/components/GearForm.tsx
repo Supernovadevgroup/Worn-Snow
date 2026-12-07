@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Camera } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Field, InkButton, Label, Toggle } from '@/components/ui';
@@ -29,20 +29,25 @@ const MODEL_HINT: Record<GearType, [string, string]> = {
 
 type Props = {
   initial?: Gear;
+  /** Values picked from the catalog, for a new piece of gear. */
+  prefill?: Partial<GearInput>;
   initialType?: GearType;
+  /** Shown above the form, e.g. which catalog product was picked. */
+  header?: ReactNode;
   submitLabel: string;
   onSubmit: (g: GearInput, photo?: PhotoPick) => Promise<void>;
 };
 
-export function GearForm({ initial, initialType, submitLabel, onSubmit }: Props) {
-  const [kind, setKind] = useState<GearType>(initial?.type ?? initialType ?? 'board');
-  const [brand, setBrand] = useState(initial?.brand ?? '');
-  const [model, setModel] = useState(initial?.model ?? '');
-  const [size, setSize] = useState(initial?.size ?? '');
-  const [year, setYear] = useState(initial?.modelYear ? String(initial.modelYear) : '');
-  const [waist, setWaist] = useState(initial?.waist ?? '');
-  const [flex, setFlex] = useState(initial?.flex ? String(initial.flex) : '');
-  const [profile, setProfile] = useState(initial?.profile ?? '');
+export function GearForm({ initial, prefill, initialType, header, submitLabel, onSubmit }: Props) {
+  const base: Partial<GearInput> | undefined = initial ?? prefill;
+  const [kind, setKind] = useState<GearType>(base?.type ?? initialType ?? 'board');
+  const [brand, setBrand] = useState(base?.brand ?? '');
+  const [model, setModel] = useState(base?.model ?? '');
+  const [size, setSize] = useState(base?.size ?? '');
+  const [year, setYear] = useState(base?.modelYear ? String(base.modelYear) : '');
+  const [waist, setWaist] = useState(base?.waist ?? '');
+  const [flex, setFlex] = useState(base?.flex ? String(base.flex) : '');
+  const [profile, setProfile] = useState(base?.profile ?? '');
   const [price, setPrice] = useState(initial?.price != null ? String(initial.price) : '');
   const [purchased, setPurchased] = useState(initial?.purchasedAt ?? '');
   const [priorDays, setPriorDays] = useState(initial ? String(initial.priorDays) : '');
@@ -99,6 +104,7 @@ export function GearForm({ initial, initialType, submitLabel, onSubmit }: Props)
           estLifespanDays: initial && initial.type === kind ? initial.estLifespanDays : DEFAULT_LIFESPAN[kind],
           retiredAt: initial?.retiredAt,
           notes: initial?.notes,
+          catalogProductId: base?.catalogProductId,
         },
         photo,
       );
@@ -113,6 +119,7 @@ export function GearForm({ initial, initialType, submitLabel, onSubmit }: Props)
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      {header}
       <Label>Category</Label>
       <View style={styles.wrap}>
         {GEAR_TYPES.map((t) => (
