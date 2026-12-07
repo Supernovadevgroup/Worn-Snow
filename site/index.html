@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Worn Sports: a logbook for your snowboard gear</title>
+  <meta name="description" content="Log a day in one tap. See days on every board, bindings and boots. Know when to wax, tune, or replace. Join the waitlist." />
+  <meta name="theme-color" content="#F4F3EF" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,800;75,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --snow: #F4F3EF;
+      --ink: #111315;
+      --orange: #FF5B1F;
+      --muted: #6B6E70;
+      --rule: #D9D7D0;
+      --invalid: #B3261E;
+      --radius: 3px;
+      --head: 'Archivo', 'Arial Narrow', sans-serif;
+      --body: 'IBM Plex Sans', -apple-system, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--snow); color: var(--ink); font: 16px/1.55 var(--body); }
+    a { color: inherit; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+    .label { font: 600 12px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+    .mono { font-family: var(--mono); }
+    .head { font-family: var(--head); font-stretch: 75%; font-weight: 900; text-transform: uppercase; letter-spacing: -.01em; }
+
+    /* Top bar */
+    .top { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+    .wordmark { font-family: var(--head); font-stretch: 75%; font-weight: 900; font-size: 24px; letter-spacing: -.01em; text-transform: uppercase; text-decoration: none; }
+    .wordmark { white-space: nowrap; }
+    .top { gap: 16px; }
+    .top .mono { font-size: 13px; color: var(--muted); text-align: right; }
+
+    /* Hero */
+    .hero { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; padding: 56px 0 72px; align-items: start; }
+    .hero-copy { grid-column: 1 / span 7; }
+    .hero-shot { grid-column: 9 / span 4; }
+    h1 { font-family: var(--head); font-stretch: 75%; font-weight: 900; text-transform: uppercase;
+         font-size: clamp(56px, 9.5vw, 128px); line-height: .88; letter-spacing: -.02em; margin: 14px 0 24px; }
+    .lede { font-size: 19px; line-height: 1.55; max-width: 34em; margin: 0 0 32px; }
+
+    /* Form */
+    form { max-width: 520px; }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field label { font: 600 12px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+    .field input { font: 16px var(--body); color: var(--ink); background: var(--snow); border: 1px solid var(--ink);
+                   border-radius: var(--radius); min-height: 52px; padding: 0 14px; width: 100%; }
+    .field input:focus { outline: none; border: 2px solid var(--orange); padding: 0 13px; }
+    .field input[aria-invalid="true"] { border-color: var(--invalid); }
+    .field .err { font: 500 14px var(--body); color: var(--invalid); min-height: 0; }
+    .row2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+    .btn { font: 900 19px/1 var(--head); font-stretch: 75%; text-transform: uppercase; letter-spacing: .01em;
+           background: var(--orange); color: var(--ink); border: 0; border-radius: var(--radius);
+           min-height: 60px; width: 100%; cursor: pointer; }
+    .btn:hover { filter: brightness(.96); }
+    .btn:disabled { cursor: progress; filter: brightness(.9); }
+    .fine { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .done { border-top: 1.5px solid var(--ink); padding-top: 16px; max-width: 520px; }
+    .done p { margin: 6px 0 0; }
+    .done strong { font-family: var(--head); font-stretch: 75%; font-weight: 900; font-size: 30px; text-transform: uppercase; display: block; }
+    .form-msg { font-size: 15px; margin: 10px 0 0; }
+
+    /* Phone mock (built from the real app's Locker screen) */
+    .phone { border: 1.5px solid var(--ink); border-radius: 28px; padding: 18px 16px 14px; background: var(--snow); max-width: 340px; margin-left: auto; }
+    .phone .bar { display: flex; justify-content: space-between; font: 500 12px var(--mono); color: var(--muted); margin-bottom: 14px; }
+    .phone h2 { font-family: var(--head); font-stretch: 75%; font-weight: 900; font-size: 32px; text-transform: uppercase; margin: 2px 0 14px; line-height: 1; }
+    .plate { background: var(--rule); border-radius: var(--radius); aspect-ratio: 16/9; position: relative; overflow: hidden; }
+    .plate .meta { position: absolute; top: 9px; left: 11px; font: 500 11px var(--mono); color: var(--muted); }
+    .plate .word { position: absolute; left: -4px; bottom: -22px; font-family: var(--head); font-stretch: 75%; font-weight: 900;
+                   font-size: 118px; line-height: 1; letter-spacing: -.03em; color: var(--snow); white-space: nowrap; }
+    .phone .name { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+    .phone .name b { font-family: var(--head); font-stretch: 75%; font-weight: 800; font-size: 22px; }
+    .big { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 8px; }
+    .big .n { font: 600 76px/0.95 var(--mono); letter-spacing: -.06em; }
+    .big .l { font: 600 11px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding-bottom: 10px; }
+    .meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--ink); }
+    .meter.warn i { background: var(--orange); }
+    .phone .cap { font: 12px var(--mono); color: var(--muted); margin: 6px 0 10px; }
+    .due { border-left: 4px solid var(--orange); padding-left: 10px; color: var(--orange); font-weight: 500; font-size: 14px; margin-bottom: 8px; }
+    .line { display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--rule); min-height: 40px; font-size: 14px; }
+    .line .k { font: 600 10px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); width: 66px; }
+    .line .v { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .line .d { font: 500 14px var(--mono); }
+    .phone .cta { margin-top: 12px; background: var(--orange); border-radius: var(--radius); min-height: 44px; display: flex; align-items: center; justify-content: center;
+                  font-family: var(--head); font-stretch: 75%; font-weight: 900; font-size: 15px; text-transform: uppercase; }
+
+    /* How it works */
+    .how { border-top: 1.5px solid var(--ink); padding: 18px 0 64px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+    .how > .label { grid-column: 1 / span 3; padding-top: 8px; }
+    .steps { grid-column: 4 / span 9; margin: 0; padding: 0; list-style: none; }
+    .steps li { display: grid; grid-template-columns: 64px 1fr; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--rule); }
+    .steps li:first-child { padding-top: 6px; }
+    .steps .num { font: 500 15px var(--mono); color: var(--muted); padding-top: 6px; }
+    .steps h3 { font-family: var(--head); font-stretch: 75%; font-weight: 800; font-size: 30px; text-transform: uppercase; line-height: 1; margin: 0 0 8px; }
+    .steps p { margin: 0; max-width: 38em; }
+
+    /* Spec sheet */
+    .spec { border-top: 1.5px solid var(--ink); padding: 18px 0 72px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+    .spec > .label { grid-column: 1 / span 3; padding-top: 8px; }
+    table { grid-column: 4 / span 9; border-collapse: collapse; width: 100%; }
+    td { border-bottom: 1px solid var(--rule); padding: 12px 0; vertical-align: top; }
+    td:first-child { color: var(--muted); width: 34%; padding-right: 16px; }
+    td:last-child { font-family: var(--mono); font-weight: 500; font-size: 15px; }
+
+    /* Dark band: used once */
+    .dark { background: var(--ink); color: var(--snow); }
+    .dark .wrap { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; padding-top: 64px; padding-bottom: 64px; align-items: end; }
+    .dark .stat { grid-column: 1 / span 5; font: 600 clamp(120px, 18vw, 220px)/.8 var(--mono); letter-spacing: -.07em; }
+    .dark .copy { grid-column: 7 / span 6; }
+    .dark .copy p { font-size: 19px; margin: 0 0 22px; max-width: 28em; }
+    .dark .label { color: #9A9C9E; }
+    .dark a.jump { display: inline-flex; align-items: center; min-height: 52px; padding: 0 22px; background: var(--orange); color: var(--ink); text-decoration: none;
+                   border-radius: var(--radius); font-family: var(--head); font-stretch: 75%; font-weight: 900; font-size: 18px; text-transform: uppercase; }
+
+    footer { padding: 28px 0 40px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+    footer .mono { font-size: 13px; }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding: 32px 0 48px; gap: 40px; }
+      .hero-copy, .hero-shot { grid-column: auto; }
+      .phone { margin: 0; }
+      .how, .spec { grid-template-columns: 1fr; gap: 8px; }
+      .how > .label, .steps, .spec > .label, table { grid-column: auto; }
+      .steps li { grid-template-columns: 44px 1fr; }
+      .dark .wrap { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 48px; }
+      .dark .stat, .dark .copy { grid-column: auto; }
+      .row2 { grid-template-columns: 1fr; gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="wordmark" href="#">Worn Sports</a>
+      <span class="mono">Season 26/27 · iPhone &amp; Android</span>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="label">A logbook for your snowboard gear</div>
+        <h1>Every day on your gear, counted.</h1>
+        <p class="lede">
+          Log a day in one tap from the lift line. See how many days are on every board, binding and boot,
+          when you last waxed, and when something's close to done.
+        </p>
+
+        <form id="waitlist" novalidate>
+          <div class="row2">
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required />
+              <div class="err" id="email-err" role="alert"></div>
+            </div>
+            <div class="field">
+              <label for="mountain">Home mountain (optional)</label>
+              <input id="mountain" name="mountain" type="text" autocomplete="off" placeholder="Snowshoe" maxlength="80" />
+            </div>
+          </div>
+          <div class="hp" aria-hidden="true">
+            <label for="company">Company</label>
+            <input id="company" name="company" type="text" tabindex="-1" autocomplete="off" />
+          </div>
+          <button class="btn" id="submit" type="submit">Join the waitlist</button>
+          <p class="form-msg" id="form-msg" role="status"></p>
+          <p class="fine">One email when it launches, and a few before if we need testers. Unsubscribe any time.</p>
+        </form>
+
+        <div class="done" id="done" hidden>
+          <strong>You're on the list.</strong>
+          <p>We'll email you when Worn Sports is ready. Wax your board in the meantime.</p>
+        </div>
+      </div>
+
+      <div class="hero-shot" aria-hidden="true">
+        <div class="phone">
+          <div class="bar"><span>9:41</span><span>Season 26/27</span></div>
+          <h2>Locker</h2>
+          <div class="label" style="margin-bottom:8px">Current setup</div>
+          <div class="plate"><span class="meta">BRD · 157W · 2025</span><span class="word">BURTON</span></div>
+          <div class="name"><b>Burton Custom</b><span class="mono" style="font-size:14px">157W</span></div>
+          <div class="big"><span class="n">43</span><span class="l">Days on<br />this board</span></div>
+          <div class="meter"><i style="width:29%"></i></div>
+          <div class="cap">29% of a ~150-day life</div>
+          <div class="due">Wax due. 6 days ridden since the last one.</div>
+          <div class="line"><span class="k">Bindings</span><span class="v">Union Force</span><span class="d">44</span></div>
+          <div class="line"><span class="k">Boots</span><span class="v">ThirtyTwo Lashed Double BOA</span><span class="d">98</span></div>
+          <div class="cta">Log a day</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="how">
+      <div class="label">How it works</div>
+      <ol class="steps">
+        <li>
+          <span class="num">01</span>
+          <div>
+            <h3>Log a day in one tap</h3>
+            <p>"Rode today with my current setup." Done, gloves on. No signal at the top? It saves on your phone and syncs when you're back in range.</p>
+          </div>
+        </li>
+        <li>
+          <span class="num">02</span>
+          <div>
+            <h3>Know when to wax and tune</h3>
+            <p>Days since your last wax and edge tune, for every board. It turns orange when you're due, roughly every five to seven days for wax.</p>
+          </div>
+        </li>
+        <li>
+          <span class="num">03</span>
+          <div>
+            <h3>See when gear is done</h3>
+            <p>Days on every board, binding, boot, helmet and goggle, against how long that kind of gear usually lasts. Cost per day included.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="spec">
+      <div class="label">What it tracks</div>
+      <table>
+        <tr><td>Boards</td><td>Days ridden · wax · edge tune · cost per day</td></tr>
+        <tr><td>Bindings</td><td>Days ridden · size · flex</td></tr>
+        <tr><td>Boots</td><td>Days ridden vs. ~100-day pack-out</td></tr>
+        <tr><td>Helmet &amp; goggles</td><td>Days ridden · purchase date</td></tr>
+        <tr><td>Each day</td><td>Date · resort · setup · conditions · notes</td></tr>
+        <tr><td>Each season</td><td>Total days · days per board · days per month · resorts</td></tr>
+      </table>
+    </section>
+  </div>
+
+  <section class="dark">
+    <div class="wrap">
+      <div class="stat" aria-hidden="true">100</div>
+      <div class="copy">
+        <div class="label" style="margin-bottom:14px">Days, roughly</div>
+        <p>That's about how long most boots last before the liners pack out. Do you know how many your pair has? Worn Sports does.</p>
+        <a class="jump" href="#waitlist">Join the waitlist</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <footer>
+      <span>Worn Sports, by Supernova Development.</span>
+      <span class="mono">We only use your email for Worn Sports news.</span>
+    </footer>
+  </div>
+
+  <script>
+    // Public, publishable values: inserts are protected by row-level security (insert-only table).
+    const SUPABASE_URL = 'https://ksurdbyeeuwhlzmudmzu.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_0Um49vUB9phaSS36sBhzNg_1Zpjw4yk';
+
+    const form = document.getElementById('waitlist');
+    const email = document.getElementById('email');
+    const emailErr = document.getElementById('email-err');
+    const mountain = document.getElementById('mountain');
+    const honeypot = document.getElementById('company');
+    const submit = document.getElementById('submit');
+    const msg = document.getElementById('form-msg');
+    const done = document.getElementById('done');
+
+    const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const source = new URLSearchParams(location.search).get('ref')?.slice(0, 80) || null;
+
+    function showError(text) {
+      emailErr.textContent = text;
+      email.setAttribute('aria-invalid', 'true');
+    }
+    email.addEventListener('input', () => {
+      emailErr.textContent = '';
+      email.removeAttribute('aria-invalid');
+      msg.textContent = '';
+    });
+
+    function finish() {
+      form.hidden = true;
+      done.hidden = false;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      const value = email.value.trim();
+      if (!value) return showError('Enter your email.');
+      if (!EMAIL_RE.test(value) || value.length > 254) return showError('That email doesn’t look right.');
+      if (honeypot.value) return finish(); // bots fill hidden fields
+
+      submit.disabled = true;
+      submit.textContent = 'Adding you…';
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/waitlist`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ email: value, home_mountain: mountain.value.trim() || null, source }),
+        });
+        if (res.ok) return finish();
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 409 || body.code === '23505') {
+          finish();
+          done.querySelector('strong').textContent = 'You’re already on the list.';
+          return;
+        }
+        if (body.code === '23514') return showError('That email doesn’t look right.');
+        throw new Error(body.message || res.statusText);
+      } catch (err) {
+        msg.textContent = 'Couldn’t add you. Check your connection and try again.';
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Join the waitlist';
+      }
+    });
+  </script>
+</body>
+</html>
