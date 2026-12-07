@@ -1,176 +1,282 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Camera, Pencil } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Banner, GearIcon, Metric, Row, SectionLabel, StatusPill, text } from '@/components/ui';
+import { Button, Field, Icon, Label, Rule, SpecRow, TextLink } from '@/components/ui';
 import { useStore } from '@/data/store';
-import type { CareKind } from '@/data/types';
+import type { CareKind, Gear } from '@/data/types';
 import {
   CARE_INTERVALS,
-  costPerDay,
+  CARE_LABEL,
   daysSinceCare,
   daysUsed,
-  evoSearchUrl,
   formatDate,
   GEAR_LABEL,
   gearName,
   lastCare,
   lifeUsed,
-  status,
+  money,
+  needsReplacement,
+  plural,
 } from '@/lib/gear';
-import { colors, radius } from '@/lib/theme';
+import { colors, gutter, radius, touch, type } from '@/lib/theme';
 
 export default function GearDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { gear, rideDays, care, markCare } = useStore();
-  const [careError, setCareError] = useState<string | null>(null);
+  const { gear, rideDays, care, resorts, markCare, setRetired, updateGear } = useStore();
   const g = gear.find((x) => x.id === id);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notes, setNotes] = useState(g?.notes ?? '');
+  const [notesState, setNotesState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [showAllDays, setShowAllDays] = useState(false);
 
   if (!g) {
     return (
-      <View style={styles.container}>
-        <Text style={text.title}>That gear isn't in your quiver.</Text>
+      <View style={styles.page}>
+        <Text style={type.body}>This gear isn’t in your locker anymore.</Text>
+        <TextLink label="Back to locker" onPress={() => router.navigate('/')} />
       </View>
     );
   }
 
   const used = daysUsed(g, rideDays);
-  const cpd = costPerDay(g, rideDays);
-  const life = lifeUsed(g, rideDays);
-  const st = status(g, rideDays, care);
-  const seasons = new Set(
-    rideDays.filter((r) => r.gearIds.includes(g.id)).map((r) => seasonOf(r.date)),
-  ).size + (g.priorDays > 0 ? 1 : 0);
   const intervals = CARE_INTERVALS[g.type] ?? {};
   const careKinds = Object.keys(intervals) as CareKind[];
+  const daysOnIt = [...rideDays].filter((r) => r.gearIds.includes(g.id)).sort((a, b) => b.date.localeCompare(a.date));
+  const resortName = (rid: string) => resorts.find((r) => r.id === rid)?.name ?? 'Unknown resort';
+  const noun = g.type === 'board' ? 'this board' : `these ${GEAR_LABEL[g.type].toLowerCase()}`;
+  const retireLabel = g.type === 'board' ? 'Retire board' : `Retire ${GEAR_LABEL[g.type].toLowerCase()}`;
+
+  const wax = g.type === 'board' ? lastCare(g, 'wax', care) : undefined;
+  const summary =
+    `${plural(used, 'day')} on ${noun}.` +
+    (g.type === 'board'
+      ? wax
+        ? ` Last waxed ${plural(daysSinceCare(g, 'wax', rideDays, care), 'ride day')} ago.`
+        : ' No wax logged yet.'
+      : '');
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setActionError(null);
+    setBusy(key);
+    try {
+      await fn();
+    } catch {
+      setActionError("Couldn't save that. Check your connection and try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveNotes = async () => {
+    if ((g.notes ?? '') === notes.trim()) return;
+    setNotesState('saving');
+    try {
+      await updateGear(g.id, { notes });
+      setNotesState('saved');
+    } catch {
+      setNotesState('idle');
+      setActionError("Couldn't save your notes. Check your connection and try again.");
+    }
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Stack.Screen options={{ title: gearName(g) }} />
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit gear"
+              onPress={() => router.push(`/gear/edit?id=${g.id}`)}
+              style={styles.headerBtn}
+            >
+              <Icon icon={Pencil} size={20} />
+              <Text style={type.bodyStrong}>Edit</Text>
+            </Pressable>
+          ),
+        }}
+      />
 
-      <View style={styles.hero}>
-        <GearIcon type={g.type} />
-        <Text style={text.sub}>Photo coming soon</Text>
-      </View>
-
-      <View style={styles.metrics}>
-        <Metric value={String(used)} label="days" />
-        <Metric value={cpd ? `$${Math.round(cpd)}` : 'n/a'} label="per day" />
-        <Metric value={String(seasons)} label={seasons === 1 ? 'season' : 'seasons'} />
-      </View>
-
-      <View style={{ gap: 6 }}>
-        <View style={styles.between}>
-          <Text style={text.sub}>Life used (est. {g.estLifespanDays} days)</Text>
-          <Text style={text.sub}>{Math.round(life * 100)}%</Text>
-        </View>
-        <View style={styles.track}>
-          <View
-            style={[
-              styles.fill,
-              { width: `${Math.round(life * 100)}%`, backgroundColor: st === 'replace' ? colors.bad : colors.accent },
-            ]}
-          />
-        </View>
-      </View>
-
-      {st === 'replace' && (
-        <>
-          <Banner tone="bad" icon="alert-circle-outline">
-            {GEAR_LABEL[g.type]} at {used} days. These usually last about {g.estLifespanDays}.
-          </Banner>
-          <Row onPress={() => Linking.openURL(evoSearchUrl(`${g.brand} ${g.model}`))}>
-            <Ionicons name="bag-outline" size={20} color={colors.accent} />
-            <Text style={[text.title, { flex: 1, color: colors.accent }]}>Find a replacement at evo</Text>
-            <Ionicons name="open-outline" size={18} color={colors.accent} />
-          </Row>
-        </>
+      {g.photoUrl ? (
+        <Image source={{ uri: g.photoUrl }} style={styles.photo} resizeMode="cover" />
+      ) : (
+        <Pressable onPress={() => router.push(`/gear/edit?id=${g.id}`)} style={[styles.photo, styles.photoEmpty]}>
+          <Icon icon={Camera} color={colors.muted} />
+          <Text style={type.small}>Add a photo</Text>
+        </Pressable>
       )}
 
-      {careKinds.length > 0 && <SectionLabel>Care</SectionLabel>}
-      {careKinds.map((kind) => {
-        const since = daysSinceCare(g, kind, rideDays, care);
-        const last = lastCare(g, kind, care);
-        const due = since >= (intervals[kind] ?? Infinity);
-        return (
-          <Row key={kind}>
-            <Ionicons
-              name={kind === 'wax' ? 'water-outline' : 'construct-outline'}
-              size={20}
-              color={due ? colors.warn : colors.textSecondary}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={text.title}>{kind === 'wax' ? 'Wax' : 'Edge tune'}</Text>
-              <Text style={text.sub}>
-                {since} ride {since === 1 ? 'day' : 'days'} since last
-                {last ? ` · ${formatDate(last.doneAt, { month: 'short', day: 'numeric' })}` : ''}
-              </Text>
-            </View>
-            {due ? (
-              <Pressable
-                onPress={() => {
-                  setCareError(null);
-                  markCare(g.id, kind).catch((e) => setCareError(e instanceof Error ? e.message : "Couldn't save"));
-                }}
-                style={styles.doneBtn}
-              >
-                <Text style={styles.doneText}>Mark done</Text>
-              </Pressable>
-            ) : (
-              <StatusPill status="good" label="OK" />
+      <View style={{ gap: 2 }}>
+        <Label>{GEAR_LABEL[g.type]}{g.retiredAt ? ' · Retired' : ''}</Label>
+        <Text style={[type.title, { fontSize: 30 }]}>{gearName(g)}</Text>
+        <Text style={type.monoSmall}>
+          {[g.size && `Size ${g.size}`, g.modelYear].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+
+      {/* Hero stat */}
+      <View style={{ marginTop: 8 }}>
+        <View style={styles.heroNumber}>
+          <Text style={type.hero}>{used}</Text>
+          <Text style={[type.label, { marginBottom: 12 }]}>days{'\n'}ridden</Text>
+        </View>
+        <Text style={type.body}>{summary}</Text>
+      </View>
+
+      {actionError && <Text style={[type.body, { marginTop: 8 }]}>{actionError}</Text>}
+
+      {/* Spec sheet */}
+      <Section label="Specs">
+        <SpecSheet g={g} used={used} life={lifeUsed(g, rideDays)} />
+      </Section>
+
+      {/* Maintenance */}
+      {careKinds.length > 0 && !g.retiredAt && (
+        <Section label="Maintenance">
+          {careKinds.map((kind) => {
+            const since = daysSinceCare(g, kind, rideDays, care);
+            const last = lastCare(g, kind, care);
+            const due = since >= (intervals[kind] ?? Infinity);
+            return (
+              <View key={kind} style={styles.careRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[type.bodyStrong, due && { color: colors.orange }]}>
+                    {CARE_LABEL[kind]}
+                    {due ? ' due' : ''}
+                  </Text>
+                  <Text style={[type.monoSmall, due && { color: colors.orange }]}>
+                    {last ? `Last ${formatDate(last.doneAt, { month: 'short', day: 'numeric' })} · ` : 'Never logged · '}
+                    {plural(since, 'day')} since · every {intervals[kind]}
+                  </Text>
+                </View>
+                <Button
+                  label={busy === kind ? 'Saving…' : kind === 'wax' ? 'Mark as waxed' : 'Mark as tuned'}
+                  busy={busy === kind}
+                  onPress={() => run(kind, () => markCare(g.id, kind))}
+                />
+              </View>
+            );
+          })}
+        </Section>
+      )}
+
+      {/* History */}
+      <Section label={`Days on ${noun}`}>
+        {daysOnIt.length === 0 ? (
+          <Text style={type.small}>
+            {g.priorDays > 0
+              ? `No days logged in the app yet. ${plural(g.priorDays, 'day')} counted from before you added it.`
+              : 'No days logged on it yet.'}
+          </Text>
+        ) : (
+          <>
+            {(showAllDays ? daysOnIt : daysOnIt.slice(0, 6)).map((d) => (
+              <View key={d.id} style={styles.historyRow}>
+                <Text style={[type.mono, { width: 112 }]}>{formatDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' })}</Text>
+                <Text style={[type.body, { flex: 1 }]} numberOfLines={1}>
+                  {resortName(d.resortId)}
+                  {d.conditions ? <Text style={{ color: colors.muted }}> · {d.conditions}</Text> : null}
+                </Text>
+              </View>
+            ))}
+            {daysOnIt.length > 6 && (
+              <TextLink
+                label={showAllDays ? 'Show fewer' : `Show all ${daysOnIt.length} days`}
+                onPress={() => setShowAllDays((v) => !v)}
+              />
             )}
-          </Row>
-        );
-      })}
+          </>
+        )}
+      </Section>
 
-      {careError && <Text style={{ color: colors.bad, fontSize: 13 }}>{careError}</Text>}
+      {/* Notes */}
+      <View style={{ marginTop: 32 }}>
+        <Field
+          label="Notes"
+          value={notes}
+          onChangeText={(v) => {
+            setNotes(v);
+            setNotesState('idle');
+          }}
+          onBlur={saveNotes}
+          placeholder="Stance 22.5 in, +15/-9. Base gouge near the tail from Snowshoe rocks."
+          multiline
+          hint={notesState === 'saving' ? 'Saving…' : notesState === 'saved' ? 'Saved.' : 'Saves when you tap away.'}
+        />
+      </View>
 
-      <Text style={[text.sub, { marginTop: 8 }]}>
-        {[
-          GEAR_LABEL[g.type],
-          g.size && `Size ${g.size}`,
-          g.price && `$${g.price}`,
-          g.purchasedAt && `Bought ${formatDate(g.purchasedAt, { month: 'short', year: 'numeric' })}`,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
-
-      <Pressable onPress={() => router.back()} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
-        <Text style={{ color: colors.accent }}>Back to quiver</Text>
-      </Pressable>
+      {/* Actions */}
+      <View style={{ marginTop: 28, gap: 4 }}>
+        {needsReplacement(g, rideDays) && (
+          <TextLink label="Find a replacement" onPress={() => router.push(`/replace?id=${g.id}`)} />
+        )}
+        <TextLink
+          label={busy === 'retire' ? 'Saving…' : g.retiredAt ? 'Put back in locker' : retireLabel}
+          color={colors.muted}
+          onPress={() => run('retire', () => setRetired(g.id, !g.retiredAt))}
+        />
+      </View>
     </ScrollView>
   );
 }
 
-/** Season label: Sep–Aug, e.g. 2026-12-01 → "26/27". */
-function seasonOf(iso: string): string {
-  const [y, m] = iso.split('-').map(Number);
-  const start = m >= 9 ? y : y - 1;
-  return `${start % 100}/${(start + 1) % 100}`;
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={{ marginTop: 32 }}>
+      <Label>{label}</Label>
+      <Rule style={{ marginTop: 8 }} />
+      {children}
+    </View>
+  );
+}
+
+function SpecSheet({ g, used, life }: { g: Gear; used: number; life: number }) {
+  const rows: [string, string | undefined][] = [
+    [g.type === 'board' ? 'Length' : 'Size', g.size],
+    ['Waist', g.waist],
+    ['Flex', g.flex ? `${g.flex}/10` : undefined],
+    ['Profile', g.profile],
+    ['Model year', g.modelYear ? String(g.modelYear) : undefined],
+    ['Purchased', g.purchasedAt ? formatDate(g.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : undefined],
+    ['Price paid', g.price != null ? money(g.price) : undefined],
+    ['Cost per day', g.price != null && used > 0 ? money(g.price / used) : undefined],
+    ['Expected life', `${g.estLifespanDays} days · ${Math.round(life * 100)}% used`],
+  ];
+  return (
+    <>
+      {rows
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <SpecRow key={k} k={k} v={v!} />
+        ))}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12 },
-  hero: {
-    height: 120,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
+  page: { padding: gutter, paddingBottom: 48, gap: 12 },
+  headerBtn: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius },
+  photoEmpty: { backgroundColor: colors.rule, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroNumber: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  careRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomColor: colors.rule,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    minHeight: 44,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomColor: colors.rule,
   },
-  metrics: { flexDirection: 'row', gap: 8 },
-  between: { flexDirection: 'row', justifyContent: 'space-between' },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 4 },
-  doneBtn: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  doneText: { fontSize: 13, color: colors.text, fontWeight: '500' },
 });

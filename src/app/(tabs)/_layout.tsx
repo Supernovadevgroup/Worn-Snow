@@ -1,14 +1,14 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import { ChartNoAxesColumn, CirclePlus, Lock, User, type LucideIcon } from 'lucide-react-native';
 import type { ColorValue } from 'react-native';
 
-import type { IconName } from '@/components/ui';
-import { colors } from '@/lib/theme';
+import { Icon } from '@/components/ui';
+import { colors, fonts } from '@/lib/theme';
 
-const tab = (title: string, icon: IconName) => ({
+const tab = (title: string, icon: LucideIcon) => ({
   title,
-  tabBarIcon: ({ color, size }: { color: ColorValue; size: number }) => (
-    <Ionicons name={icon} size={size} color={typeof color === "number" ? undefined : (color ?? undefined)} />
+  tabBarIcon: ({ color }: { color: ColorValue }) => (
+    <Icon icon={icon} size={24} color={typeof color === 'string' ? color : colors.ink} />
   ),
 });
 
@@ -16,18 +16,24 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        headerStyle: { backgroundColor: colors.bg },
-        headerShadowVisible: false,
-        headerTitleStyle: { color: colors.text },
-        sceneStyle: { backgroundColor: colors.bg },
+        headerShown: false,
+        tabBarActiveTintColor: colors.orange,
+        tabBarInactiveTintColor: colors.ink,
+        tabBarStyle: {
+          backgroundColor: colors.snow,
+          borderTopColor: colors.rule,
+          borderTopWidth: 1,
+          height: 72,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 12 },
+        sceneStyle: { backgroundColor: colors.snow },
       }}
     >
-      <Tabs.Screen name="index" options={{ ...tab('Quiver', 'layers-outline'), headerShown: false }} />
-      <Tabs.Screen name="log" options={tab('Log a day', 'add-circle-outline')} />
-      <Tabs.Screen name="shop" options={tab('Shop', 'bag-outline')} />
-      <Tabs.Screen name="profile" options={tab('Profile', 'person-outline')} />
+      <Tabs.Screen name="index" options={tab('Locker', Lock)} />
+      <Tabs.Screen name="log" options={tab('Log', CirclePlus)} />
+      <Tabs.Screen name="stats" options={tab('Stats', ChartNoAxesColumn)} />
+      <Tabs.Screen name="profile" options={tab('Profile', User)} />
     </Tabs>
   );
 }

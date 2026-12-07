@@ -1,119 +1,208 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { Check, ChevronLeft, ChevronRight, CirclePlus, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, PrimaryButton, Row, SectionLabel, text } from '@/components/ui';
+import { Field, Icon, InkButton, Label, Notice, PrimaryButton, Rule, TextLink, Toggle } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { Conditions } from '@/data/types';
-import { formatDate, gearName, shiftDate, todayISO } from '@/lib/gear';
-import { colors } from '@/lib/theme';
+import { CATEGORIES, formatDate, gearName, lastSetupIds, shiftDate, todayISO } from '@/lib/gear';
+import { colors, gutter, touch, type } from '@/lib/theme';
 
-const CONDITIONS: Conditions[] = ['powder', 'groomers', 'ice', 'park'];
+const CONDITIONS: Conditions[] = ['powder', 'groomers', 'ice', 'slush', 'park'];
 
 export default function LogDayScreen() {
   const { gear, rideDays, resorts, addRideDay } = useStore();
-  const [saving, setSaving] = useState(false);
+  const insets = useSafeAreaInsets();
   const active = gear.filter((g) => !g.retiredAt);
-  const last = [...rideDays].sort((a, b) => b.date.localeCompare(a.date))[0];
-
-  const [date, setDate] = useState(todayISO());
-  const [resortId, setResortId] = useState(last?.resortId ?? resorts[0]?.id ?? '');
-  // null = untouched: follow the last setup (or all active gear) as data loads.
-  const [picked, setPicked] = useState<string[] | null>(null);
-  const gearIds = picked ?? last?.gearIds ?? active.map((g) => g.id);
-  const [conditions, setConditions] = useState<Conditions | undefined>();
-  const [error, setError] = useState<string | null>(null);
-
   const today = todayISO();
-  const toggleGear = (id: string) => {
-    setError(null);
-    setPicked(gearIds.includes(id) ? gearIds.filter((x) => x !== id) : [...gearIds, id]);
-  };
+  const lastDay = [...rideDays].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const defaultSetup = lastSetupIds(gear, rideDays);
+  const defaultResort = lastDay?.resortId || resorts[0]?.id || '';
 
-  const save = async () => {
-    if (saving) return;
-    const ids = gearIds.filter((id) => active.some((g) => g.id === id));
+  const [date, setDate] = useState(today);
+  const [resortId, setResortId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [changingSetup, setChangingSetup] = useState(false);
+  const [conditions, setConditions] = useState<Conditions | undefined>();
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'quick' | 'full' | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const resort = resortId ?? defaultResort;
+  const gearIds = picked ?? defaultSetup;
+  const resortName = (id: string) => resorts.find((r) => r.id === id)?.name ?? 'your last resort';
+  const loggedToday = rideDays.some((r) => r.date === today);
+
+  if (active.length === 0) {
+    return (
+      <View style={[styles.page, { paddingTop: insets.top + 20 }]}>
+        <Text style={type.title}>Log a day</Text>
+        <Text style={[type.body, { marginTop: 24 }]}>Add a board first so there’s something to log.</Text>
+        <TextLink label="Add your first board" onPress={() => router.push('/gear/new?type=board')} />
+      </View>
+    );
+  }
+
+  const save = async (kind: 'quick' | 'full') => {
+    if (busy) return;
+    const ids = (kind === 'quick' ? defaultSetup : gearIds).filter((id) => active.some((g) => g.id === id));
     if (ids.length === 0) {
-      setError('Pick at least one piece of gear');
+      setError('Pick at least one piece of gear.');
       return;
     }
-    setSaving(true);
+    setError(null);
+    setBusy(kind);
     try {
-      await addRideDay({ date, resortId, conditions, gearIds: ids });
+      const day = kind === 'quick' ? today : date;
+      const where = kind === 'quick' ? defaultResort : resort;
+      const result = await addRideDay({
+        date: day,
+        resortId: where,
+        gearIds: ids,
+        conditions: kind === 'quick' ? undefined : conditions,
+        notes: kind === 'quick' ? undefined : notes,
+      });
+      const when = day === today ? 'today' : formatDate(day);
+      setDone(
+        result === 'saved-offline'
+          ? `Logged ${when} at ${resortName(where)}. Saved on this phone, will sync when you're back online.`
+          : `Logged ${when} at ${resortName(where)}.`,
+      );
       setConditions(undefined);
+      setNotes('');
       setPicked(null);
-      setDate(todayISO());
-      router.navigate('/');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't save. Try again.");
+      setChangingSetup(false);
+      setDate(today);
+    } catch {
+      setError("Couldn't save this day. Check your connection and try again.");
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   };
 
+  const setupGear = active.filter((g) => gearIds.includes(g.id));
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <SectionLabel>Date</SectionLabel>
-      <Row>
-        <Pressable accessibilityLabel="Previous day" onPress={() => setDate(shiftDate(date, -1))} hitSlop={8}>
-          <Ionicons name="chevron-back" size={20} color={colors.text} />
-        </Pressable>
-        <Text style={[text.title, { flex: 1, textAlign: 'center' }]}>
-          {date === today ? 'Today · ' : ''}
-          {formatDate(date)}
+    <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + 20 }]} keyboardShouldPersistTaps="handled">
+      <Text style={type.title}>Log a day</Text>
+
+      {/* One-tap shortcut: the dominant element */}
+      <View style={{ marginTop: 20, gap: 8 }}>
+        <PrimaryButton
+          label={busy === 'quick' ? 'Saving…' : 'Rode today with my current setup'}
+          icon={CirclePlus}
+          busy={busy === 'quick'}
+          onPress={() => save('quick')}
+        />
+        <Text style={type.small}>
+          {formatDate(today)} · {resortName(defaultResort)} ·{' '}
+          {active.filter((g) => defaultSetup.includes(g.id)).map(gearName).join(', ')}
         </Text>
+        {loggedToday && !done && <Text style={type.small}>You already logged a day today.</Text>}
+      </View>
+
+      {done && <Notice icon={done.includes('this phone') ? WifiOff : Check}>{done}</Notice>}
+      {error && <Text style={[type.body, { marginTop: 4 }]}>{error}</Text>}
+
+      <Rule style={{ marginVertical: 28 }} />
+      <Label>Or log the details</Label>
+
+      {/* Date */}
+      <View style={styles.dateRow}>
+        <Pressable accessibilityLabel="Previous day" onPress={() => setDate(shiftDate(date, -1))} style={styles.chev}>
+          <Icon icon={ChevronLeft} size={24} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={type.mono}>{formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+          <Text style={type.small}>{date === today ? 'Today' : date === shiftDate(today, -1) ? 'Yesterday' : ' '}</Text>
+        </View>
         <Pressable
           accessibilityLabel="Next day"
           onPress={() => date < today && setDate(shiftDate(date, 1))}
-          hitSlop={8}
+          style={styles.chev}
         >
-          <Ionicons name="chevron-forward" size={20} color={date < today ? colors.text : colors.border} />
+          <Icon icon={ChevronRight} size={24} color={date < today ? colors.ink : colors.rule} />
         </Pressable>
-      </Row>
+      </View>
 
-      <SectionLabel>Resort</SectionLabel>
+      {/* Resort */}
+      <Label style={styles.fieldLabel}>Resort</Label>
       <View style={styles.wrap}>
         {resorts.map((r) => (
-          <Chip key={r.id} label={r.name} selected={resortId === r.id} onPress={() => setResortId(r.id)} />
+          <Toggle key={r.id} label={r.name} on={resort === r.id} onPress={() => setResortId(r.id)} />
         ))}
       </View>
 
-      <SectionLabel>Gear used</SectionLabel>
-      <Text style={text.sub}>Starts with your last setup</Text>
-      <View style={styles.wrap}>
-        {active.map((g) => (
-          <Chip key={g.id} label={gearName(g)} selected={gearIds.includes(g.id)} onPress={() => toggleGear(g.id)} />
-        ))}
+      {/* Setup */}
+      <View style={[styles.setupHead, styles.fieldLabel]}>
+        <Label>Setup</Label>
+        <TextLink label={changingSetup ? 'Done' : 'Change'} onPress={() => setChangingSetup((v) => !v)} />
       </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {changingSetup ? (
+        CATEGORIES.map((cat) => {
+          const items = active.filter((g) => cat.types.includes(g.type));
+          if (items.length === 0) return null;
+          return (
+            <View key={cat.label} style={{ marginBottom: 12, gap: 6 }}>
+              <Text style={type.small}>{cat.label}</Text>
+              <View style={styles.wrap}>
+                {items.map((g) => (
+                  <Toggle
+                    key={g.id}
+                    label={gearName(g)}
+                    on={gearIds.includes(g.id)}
+                    onPress={() => {
+                      setError(null);
+                      setPicked(gearIds.includes(g.id) ? gearIds.filter((x) => x !== g.id) : [...gearIds, g.id]);
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          );
+        })
+      ) : (
+        <Text style={type.body}>{setupGear.length ? setupGear.map(gearName).join(', ') : 'Nothing picked.'}</Text>
+      )}
 
-      <SectionLabel>Conditions</SectionLabel>
+      {/* Conditions */}
+      <Label style={styles.fieldLabel}>Conditions (optional)</Label>
       <View style={styles.wrap}>
         {CONDITIONS.map((c) => (
-          <Chip
+          <Toggle
             key={c}
             label={c[0].toUpperCase() + c.slice(1)}
-            selected={conditions === c}
+            on={conditions === c}
             onPress={() => setConditions(conditions === c ? undefined : c)}
           />
         ))}
       </View>
 
-      <Row style={{ borderStyle: 'dashed', marginTop: 8 }}>
-        <Ionicons name="sync-outline" size={18} color={colors.textMuted} />
-        <Text style={[text.sub, { flex: 1, marginTop: 0 }]}>Import from Apple Health / Strava (coming later)</Text>
-      </Row>
+      <View style={styles.fieldLabel}>
+        <Field
+          label="Notes (optional)"
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Wind hold on the summit lift. Groomers firm by noon."
+          multiline
+        />
+      </View>
 
-      <View style={{ marginTop: 12 }}>
-        <PrimaryButton label={saving ? 'Saving…' : 'Save day'} onPress={save} />
+      <View style={{ marginTop: 24 }}>
+        <InkButton label={busy === 'full' ? 'Saving…' : 'Log this day'} busy={busy === 'full'} onPress={() => save('full')} />
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10 },
+  page: { padding: gutter, paddingBottom: 48 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  chev: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  error: { color: colors.bad, fontSize: 13 },
+  fieldLabel: { marginTop: 24, marginBottom: 8 },
+  setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

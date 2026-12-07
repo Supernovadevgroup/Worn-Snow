@@ -1,142 +1,232 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 
-import type { GearType } from '@/data/types';
-import type { GearStatus } from '@/lib/gear';
-import { colors, radius } from '@/lib/theme';
+import type { Gear } from '@/data/types';
+import { colors, fonts, radius, touch, type } from '@/lib/theme';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
-
-export const GEAR_ICON: Record<GearType, IconName> = {
-  board: 'snow-outline',
-  bindings: 'link-outline',
-  boots: 'footsteps-outline',
-  goggles: 'glasses-outline',
-  outerwear: 'shirt-outline',
-};
-
-export function GearIcon({ type }: { type: GearType }) {
-  return (
-    <View style={s.icon}>
-      <Ionicons name={GEAR_ICON[type]} size={20} color={colors.textSecondary} />
-    </View>
-  );
+/** Lucide only, stroke 1.5. */
+export function Icon({ icon: I, size = 22, color = colors.ink }: { icon: LucideIcon; size?: number; color?: string }) {
+  return <I size={size} color={color} strokeWidth={1.5} />;
 }
 
-const STATUS: Record<GearStatus, { label: string; fg: string; bg: string }> = {
-  good: { label: 'Good', fg: colors.good, bg: colors.goodBg },
-  care: { label: 'Care due', fg: colors.warn, bg: colors.warnBg },
-  replace: { label: 'Replace soon', fg: colors.bad, bg: colors.badBg },
-};
-
-export function StatusPill({ status, label }: { status: GearStatus; label?: string }) {
-  const st = STATUS[status];
-  return (
-    <View style={[s.pill, { backgroundColor: st.bg }]}>
-      <Text style={[s.pillText, { color: st.fg }]}>{label ?? st.label}</Text>
-    </View>
-  );
+export function Rule({ style }: { style?: ViewStyle }) {
+  return <View style={[{ height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.rule }, style]} />;
 }
 
-export function Row({ children, onPress, style }: { children: ReactNode; onPress?: () => void; style?: ViewStyle }) {
+export function Label({ children, style }: { children: ReactNode; style?: TextStyle }) {
+  return <Text style={[type.label, style]}>{children}</Text>;
+}
+
+/** Orange: reserved for the primary "Log a day" action. */
+export function PrimaryButton({ label, onPress, icon, busy }: { label: string; onPress: () => void; icon?: LucideIcon; busy?: boolean }) {
   return (
     <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      style={({ pressed }) => [s.row, style, pressed && { opacity: 0.7 }]}
+      accessibilityRole="button"
+      onPress={busy ? undefined : onPress}
+      style={({ pressed }) => [s.primary, (pressed || busy) && { opacity: 0.8 }]}
     >
-      {children}
-    </Pressable>
-  );
-}
-
-export function Banner({ tone, icon, children }: { tone: 'warn' | 'bad'; icon: IconName; children: ReactNode }) {
-  const fg = tone === 'warn' ? colors.warn : colors.bad;
-  const bg = tone === 'warn' ? colors.warnBg : colors.badBg;
-  return (
-    <View style={[s.banner, { backgroundColor: bg }]}>
-      <Ionicons name={icon} size={18} color={fg} />
-      <Text style={[s.small, { color: fg, flex: 1 }]}>{children}</Text>
-    </View>
-  );
-}
-
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}
-      style={[s.chip, selected && s.chipOn]}
-    >
-      <Text style={[s.chipText, selected && { color: colors.accent }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-export function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.primary, pressed && { opacity: 0.85 }]}>
+      {icon && <Icon icon={icon} color={colors.ink} />}
       <Text style={s.primaryText}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Metric({ value, label }: { value: string; label: string }) {
+/** Ink outline: every other action. */
+export function Button({ label, onPress, icon, busy, style }: { label: string; onPress: () => void; icon?: LucideIcon; busy?: boolean; style?: ViewStyle }) {
   return (
-    <View style={s.metric}>
-      <Text style={s.metricValue}>{value}</Text>
-      <Text style={s.small}>{label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPress={busy ? undefined : onPress}
+      style={({ pressed }) => [s.button, style, (pressed || busy) && { backgroundColor: colors.rule }]}
+    >
+      {icon && <Icon icon={icon} size={20} />}
+      <Text style={s.buttonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Solid ink: the secondary save action on a form. */
+export function InkButton({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={busy ? undefined : onPress}
+      style={({ pressed }) => [s.ink, (pressed || busy) && { opacity: 0.85 }]}
+    >
+      <Text style={s.inkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function TextLink({ label, onPress, color = colors.ink }: { label: string; onPress: () => void; color?: string }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={s.link} hitSlop={4}>
+      <Text style={[type.bodyStrong, { color, textDecorationLine: 'underline' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Plain toggle button: ink when on. */
+export function Toggle({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      onPress={onPress}
+      style={[s.toggle, on && s.toggleOn]}
+    >
+      <Text style={[s.toggleText, on && { color: colors.snow }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Skeleton({ width = '100%', height = 16, style }: { width?: ViewStyle['width']; height?: number; style?: ViewStyle }) {
+  return <View style={[{ width, height, backgroundColor: colors.rule, borderRadius: radius }, style]} />;
+}
+
+/** Label above, 1px border, orange focus ring, inline error. */
+export function Field({ label, error, hint, style, ...input }: TextInputProps & { label: string; error?: string; hint?: string }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Label>{label}</Label>
+      <TextInput
+        {...input}
+        accessibilityLabel={label}
+        placeholderTextColor={colors.muted}
+        onFocus={(e) => {
+          setFocused(true);
+          input.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          input.onBlur?.(e);
+        }}
+        style={[
+          s.input,
+          input.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },
+          focused && s.inputFocus,
+          error ? { borderColor: colors.invalid } : null,
+          style,
+        ]}
+      />
+      {error ? <Text style={s.error}>{error}</Text> : hint ? <Text style={type.small}>{hint}</Text> : null}
     </View>
   );
 }
 
-export function SectionLabel({ children }: { children: ReactNode }) {
-  return <Text style={s.section}>{children}</Text>;
+const THUMB_CODE: Record<Gear['type'], string> = {
+  board: 'BRD',
+  bindings: 'BND',
+  boots: 'BTS',
+  helmet: 'HLM',
+  goggles: 'GGL',
+  outerwear: 'OUT',
+};
+
+/** Square photo or a plain placeholder block. */
+export function Thumb({ gear, size = 52 }: { gear: Gear; size?: number }) {
+  if (gear.photoUrl) {
+    return <Image source={{ uri: gear.photoUrl }} style={{ width: size, height: size, borderRadius: radius }} />;
+  }
+  return (
+    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: colors.rule, justifyContent: 'flex-end', padding: 4 }}>
+      <Text style={{ fontFamily: fonts.monoMedium, fontSize: 10, color: colors.muted }}>
+        {THUMB_CODE[gear.type]}
+      </Text>
+    </View>
+  );
 }
 
-export const text = StyleSheet.create({
-  title: { fontSize: 15, fontWeight: '600', color: colors.text },
-  sub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-});
+/** Two-column spec-sheet row with a hairline under it. */
+export function SpecRow({ k, v, tone }: { k: string; v: string; tone?: 'due' }) {
+  return (
+    <View style={s.spec}>
+      <Text style={[type.small, { color: colors.muted, flex: 1 }]}>{k}</Text>
+      <Text style={[type.mono, tone === 'due' && { color: colors.orange }, { textAlign: 'right', flexShrink: 1 }]}>{v}</Text>
+    </View>
+  );
+}
 
-const s = StyleSheet.create({
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.sm,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
-  pillText: { fontSize: 11, fontWeight: '600' },
-  row: {
+/** Plain-ink notice for offline saves and errors. */
+export function Notice({ icon, children }: { icon?: LucideIcon; children: ReactNode }) {
+  return (
+    <View style={s.notice}>
+      {icon && <Icon icon={icon} size={18} color={colors.muted} />}
+      <Text style={[type.small, { color: colors.ink, flex: 1 }]}>{children}</Text>
+    </View>
+  );
+}
+
+export const s = StyleSheet.create({
+  primary: {
+    minHeight: 60,
+    backgroundColor: colors.orange,
+    borderRadius: radius,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: 12,
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
   },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, padding: 12 },
-  small: { fontSize: 12, color: colors.textSecondary },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
+  primaryText: { fontFamily: fonts.heading, fontSize: 18, letterSpacing: 0.2, color: colors.ink, textTransform: 'uppercase' },
+  button: {
+    minHeight: touch,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    borderColor: colors.ink,
+    borderRadius: radius,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
   },
-  chipOn: { backgroundColor: colors.accentBg, borderColor: colors.accent },
-  chipText: { fontSize: 13, color: colors.text },
-  primary: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: colors.onPrimary, fontSize: 15, fontWeight: '600' },
-  metric: { flex: 1, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, alignItems: 'center' },
-  metricValue: { fontSize: 20, fontWeight: '600', color: colors.text },
-  section: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginTop: 8 },
+  buttonText: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.ink },
+  ink: { minHeight: 56, backgroundColor: colors.ink, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
+  inkText: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.snow },
+  link: { minHeight: touch, justifyContent: 'center', alignSelf: 'flex-start' },
+  toggle: {
+    minHeight: touch,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    borderRadius: radius,
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  toggleOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  toggleText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
+  input: {
+    minHeight: touch + 4,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    borderRadius: radius,
+    paddingHorizontal: 12,
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.snow,
+  },
+  inputFocus: { borderColor: colors.orange, borderWidth: 2, paddingHorizontal: 11 },
+  error: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.invalid },
+  spec: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    minHeight: 44,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomColor: colors.rule,
+  },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
 });

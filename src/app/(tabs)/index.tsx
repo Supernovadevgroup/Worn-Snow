@@ -1,117 +1,203 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
+import { ChevronDown, ChevronRight, CirclePlus, Plus, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Banner, GearIcon, PrimaryButton, Row, StatusPill, text } from '@/components/ui';
+import { Icon, Label, Notice, PrimaryButton, Rule, TextLink, Thumb } from '@/components/ui';
 import { useStore } from '@/data/store';
-import { careDue, daysSinceCare, daysUsed, GEAR_LABEL, gearName, status } from '@/lib/gear';
-import { colors } from '@/lib/theme';
+import type { Gear } from '@/data/types';
+import {
+  CARE_LABEL,
+  CATEGORIES,
+  careDue,
+  currentSetup,
+  daysSinceCare,
+  daysUsed,
+  gearName,
+  plural,
+  seasonOf,
+  todayISO,
+} from '@/lib/gear';
+import { colors, gutter, radius, touch, type } from '@/lib/theme';
 
-const SEASON_START = '2026-09-01';
-
-export default function QuiverScreen() {
-  const { gear, rideDays, care, loadSample } = useStore();
-  const [sampleState, setSampleState] = useState<'idle' | 'loading' | string>('idle');
+export default function LockerScreen() {
+  const { gear, rideDays, care, offline, pendingCount, loadSample } = useStore();
   const insets = useSafeAreaInsets();
+  const [showRetired, setShowRetired] = useState(false);
+  const [sample, setSample] = useState<'idle' | 'loading' | string>('idle');
+
   const active = gear.filter((g) => !g.retiredAt);
-  const seasonDays = rideDays.filter((r) => r.date >= SEASON_START).length;
+  const retired = gear.filter((g) => g.retiredAt);
+  const setup = currentSetup(gear, rideDays);
+  const season = seasonOf(todayISO());
 
-  const alerts = active.flatMap((g) => {
-    const due = careDue(g, rideDays, care).map((kind) => ({
-      key: `${g.id}-${kind}`,
-      tone: 'warn' as const,
-      icon: (kind === 'wax' ? 'water-outline' : 'construct-outline') as 'water-outline' | 'construct-outline',
-      msg: `${gearName(g)} is due for ${kind === 'wax' ? 'a wax' : 'an edge tune'} (${daysSinceCare(g, kind, rideDays, care)} days since last)`,
-    }));
-    return due;
-  });
-
-  return (
-    <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.kicker}>Season 26/27 · {seasonDays} days</Text>
-          <Text style={styles.h1}>Your quiver</Text>
-        </View>
-        <Link href="/gear/new" asChild>
-          <Pressable accessibilityLabel="Add gear" style={styles.add}>
-            <Ionicons name="add" size={24} color={colors.text} />
-          </Pressable>
-        </Link>
-      </View>
-
-      {alerts.map((a) => (
-        <Banner key={a.key} tone={a.tone} icon={a.icon}>
-          {a.msg}
-        </Banner>
-      ))}
-
-      {active.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={text.title}>Start your quiver</Text>
-          <Text style={[text.sub, { textAlign: 'center' }]}>
-            Add your board, bindings, and boots to track days, care, and when to replace them.
-          </Text>
-          <PrimaryButton label="Add gear" onPress={() => router.push('/gear/new')} />
-          <Pressable
-            disabled={sampleState === 'loading'}
+  if (gear.length === 0) {
+    return (
+      <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + 20 }]}>
+        <Text style={type.title}>Locker</Text>
+        <Text style={[type.body, { marginTop: 24 }]}>No gear yet.</Text>
+        <View style={{ marginTop: 16, gap: 4 }}>
+          <PrimaryButton label="Add your first board" icon={Plus} onPress={() => router.push('/gear/new?type=board')} />
+          <TextLink
+            label={sample === 'loading' ? 'Loading sample gear…' : 'Load sample gear instead'}
             onPress={async () => {
-              setSampleState('loading');
+              if (sample === 'loading') return;
+              setSample('loading');
               try {
                 await loadSample();
-                setSampleState('idle');
+                setSample('idle');
               } catch (e) {
-                setSampleState(e instanceof Error ? e.message : 'Something went wrong');
+                setSample(e instanceof Error ? e.message : 'unknown');
               }
             }}
-          >
-            <Text style={{ color: colors.accent, textAlign: 'center' }}>
-              {sampleState === 'loading' ? 'Loading sample…' : 'Load a sample quiver'}
-            </Text>
-          </Pressable>
-          {sampleState !== 'idle' && sampleState !== 'loading' && (
-            <Text style={{ color: colors.bad, fontSize: 13, textAlign: 'center' }}>{sampleState}</Text>
+          />
+          {sample !== 'idle' && sample !== 'loading' && (
+            <Text style={type.small}>Couldn’t load the sample. Check your connection and try again.</Text>
           )}
         </View>
-      ) : (
-        active.map((g) => {
-          const st = status(g, rideDays, care);
-          const due = careDue(g, rideDays, care);
-          const label = st === 'care' ? (due[0] === 'wax' ? 'Wax due' : 'Tune due') : undefined;
-          return (
-            <Row key={g.id} onPress={() => router.push(`/gear/${g.id}`)}>
-              <GearIcon type={g.type} />
-              <View style={{ flex: 1 }}>
-                <Text style={text.title}>{gearName(g)}</Text>
-                <Text style={text.sub}>
-                  {GEAR_LABEL[g.type]} · {daysUsed(g, rideDays)} days
+      </ScrollView>
+    );
+  }
+
+  const board = setup.board;
+  const boardDays = board ? daysUsed(board, rideDays) : 0;
+  const due = board ? careDue(board, rideDays, care) : [];
+
+  return (
+    <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + 20 }]}>
+      <View style={styles.header}>
+        <View>
+          <Label>Season {season}</Label>
+          <Text style={type.title}>Locker</Text>
+        </View>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/gear/new')} style={styles.addGear}>
+          <Icon icon={Plus} size={20} />
+          <Text style={type.bodyStrong}>Add gear</Text>
+        </Pressable>
+      </View>
+
+      {(offline || pendingCount > 0) && (
+        <Notice icon={WifiOff}>
+          {pendingCount > 0
+            ? `${plural(pendingCount, 'day')} saved on this phone, will sync when you're back online.`
+            : "You're offline. Showing what's saved on this phone."}
+        </Notice>
+      )}
+
+      {/* Hero: current setup */}
+      <View style={styles.hero}>
+        <Label>Current setup</Label>
+        {board ? (
+          <Pressable onPress={() => router.push(`/gear/${board.id}`)} style={{ gap: 4 }}>
+            {board.photoUrl && (
+              <Image source={{ uri: board.photoUrl }} style={styles.heroPhoto} resizeMode="cover" />
+            )}
+            <Text style={type.h2}>{gearName(board)}{board.size ? ` ${board.size}` : ''}</Text>
+            <View style={styles.heroNumber}>
+              <Text style={type.hero}>{boardDays}</Text>
+              <Text style={[type.label, { marginBottom: 12 }]}>days on{'\n'}this board</Text>
+            </View>
+          </Pressable>
+        ) : (
+          <TextLink label="Add a board" onPress={() => router.push('/gear/new?type=board')} />
+        )}
+
+        {board &&
+          due.map((kind) => (
+            <Text key={kind} style={[type.bodyStrong, { color: colors.orange }]}>
+              {CARE_LABEL[kind]} due: {plural(daysSinceCare(board, kind, rideDays, care), 'day')} ridden since the last one.
+            </Text>
+          ))}
+
+        <View style={{ marginTop: 4 }}>
+          {(['bindings', 'boots'] as const).map((t) => {
+            const g = setup[t];
+            if (!g) return null;
+            return (
+              <Pressable key={t} onPress={() => router.push(`/gear/${g.id}`)} style={styles.setupLine}>
+                <Text style={[type.small, { width: 76 }]}>{t === 'bindings' ? 'Bindings' : 'Boots'}</Text>
+                <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+                  {gearName(g)}
                 </Text>
-              </View>
-              <StatusPill status={st} label={label} />
-            </Row>
-          );
-        })
+                <Text style={type.mono}>{daysUsed(g, rideDays)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <PrimaryButton label="Log a day" icon={CirclePlus} onPress={() => router.navigate('/log')} />
+
+      {/* All gear, grouped */}
+      {CATEGORIES.map((cat) => {
+        const items = active.filter((g) => cat.types.includes(g.type));
+        if (items.length === 0) return null;
+        return (
+          <View key={cat.label} style={{ marginTop: 28 }}>
+            <Label>{cat.label}</Label>
+            <Rule style={{ marginTop: 8 }} />
+            {items.map((g) => (
+              <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} due={careDue(g, rideDays, care).length > 0} />
+            ))}
+          </View>
+        );
+      })}
+
+      {retired.length > 0 && (
+        <View style={{ marginTop: 28 }}>
+          <Pressable onPress={() => setShowRetired((v) => !v)} style={styles.retiredToggle} accessibilityRole="button">
+            <Label>Retired ({retired.length})</Label>
+            <Icon icon={showRetired ? ChevronDown : ChevronRight} size={20} color={colors.muted} />
+          </Pressable>
+          <Rule />
+          {showRetired && retired.map((g) => <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} muted />)}
+        </View>
       )}
     </ScrollView>
   );
 }
 
+function GearRow({ gear: g, days, due, muted }: { gear: Gear; days: number; due?: boolean; muted?: boolean }) {
+  return (
+    <Pressable onPress={() => router.push(`/gear/${g.id}`)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+      <Thumb gear={g} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.bodyStrong, muted && { color: colors.muted }]} numberOfLines={1}>
+          {gearName(g)}
+        </Text>
+        <Text style={type.monoSmall}>
+          {[g.size, g.modelYear].filter(Boolean).join(' · ')}
+          {due ? <Text style={{ color: colors.orange }}>  · care due</Text> : null}
+        </Text>
+      </View>
+      <Text style={[type.mono, muted && { color: colors.muted }]}>{days}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 10 },
-  empty: { backgroundColor: colors.card, borderRadius: 12, padding: 20, gap: 12, alignItems: 'stretch' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  kicker: { fontSize: 13, color: colors.textSecondary },
-  h1: { fontSize: 28, fontWeight: '700', color: colors.text },
-  add: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.card,
+  page: { padding: gutter, paddingBottom: 40 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  addGear: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12 },
+  hero: { marginTop: 28, marginBottom: 20, gap: 8 },
+  heroPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius, marginVertical: 8 },
+  heroNumber: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  setupLine: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    gap: 12,
+    minHeight: touch,
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopColor: colors.rule,
   },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 72,
+    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomColor: colors.rule,
+  },
+  retiredToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch },
 });
