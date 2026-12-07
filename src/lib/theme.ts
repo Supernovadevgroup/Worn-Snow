@@ -13,8 +13,9 @@ export const colors = {
 };
 
 export const fonts = {
-  heading: 'Archivo_900Black',
-  headingBold: 'Archivo_800ExtraBold',
+  /** Archivo Condensed (wdth 75), bundled in assets/fonts. */
+  heading: 'ArchivoCondensed_900Black',
+  headingBold: 'ArchivoCondensed_800ExtraBold',
   body: 'IBMPlexSans_400Regular',
   bodyMedium: 'IBMPlexSans_500Medium',
   bodySemi: 'IBMPlexSans_600SemiBold',
@@ -28,8 +29,8 @@ export const touch = 48;
 export const gutter = 20;
 
 export const type = StyleSheet.create({
-  title: { fontFamily: fonts.heading, fontSize: 34, letterSpacing: -1, color: colors.ink, textTransform: 'uppercase' },
-  h2: { fontFamily: fonts.headingBold, fontSize: 22, letterSpacing: -0.4, color: colors.ink },
+  title: { fontFamily: fonts.heading, fontSize: 40, letterSpacing: -0.5, color: colors.ink, textTransform: 'uppercase' },
+  h2: { fontFamily: fonts.headingBold, fontSize: 26, letterSpacing: -0.2, color: colors.ink },
   label: {
     fontFamily: fonts.bodySemi,
     fontSize: 12,

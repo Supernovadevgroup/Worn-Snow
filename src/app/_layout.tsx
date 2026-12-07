@@ -1,4 +1,3 @@
-import { Archivo_800ExtraBold, Archivo_900Black } from '@expo-google-fonts/archivo';
 import { IBMPlexMono_400Regular, IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
 import {
   IBMPlexSans_400Regular,
@@ -18,8 +17,8 @@ import { colors, fonts, gutter, type } from '@/lib/theme';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Archivo_800ExtraBold,
-    Archivo_900Black,
+    ArchivoCondensed_800ExtraBold: require('../../assets/fonts/ArchivoCondensed-ExtraBold.ttf'),
+    ArchivoCondensed_900Black: require('../../assets/fonts/ArchivoCondensed-Black.ttf'),
     IBMPlexSans_400Regular,
     IBMPlexSans_500Medium,
     IBMPlexSans_600SemiBold,
