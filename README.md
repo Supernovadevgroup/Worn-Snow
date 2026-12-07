@@ -21,7 +21,7 @@ Anonymous sign-ins must be enabled in the Supabase project (Authentication → P
 - `supabase/migrations/`: database schema with row-level security
 
 ## Waitlist page
-- `site/index.html` is a standalone page (no build step). Signups go to the `waitlist` table in Supabase (insert-only; nobody can read it through the API).
+- `docs/index.html` is a standalone page (published by GitHub Pages from `main` → `/docs`) (no build step). Signups go to the `waitlist` table in Supabase (insert-only; nobody can read it through the API).
 - Preview locally: `node scripts/serve-site.mjs` then open http://localhost:8090
 - Tag where signups come from with `?ref=`, e.g. `https://yoursite/?ref=instagram`.
 - See signups in the Supabase dashboard → Table editor → `waitlist`.

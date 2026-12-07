@@ -1,10 +1,10 @@
-// Minimal static server for previewing site/ locally: node scripts/serve-site.mjs [port]
+// Minimal static server for previewing docs/ (the waitlist site) locally: node scripts/serve-site.mjs [port]
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../site/', import.meta.url));
+const root = fileURLToPath(new URL('../docs/', import.meta.url));
 const port = Number(process.argv[2] ?? 8090);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
