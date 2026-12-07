@@ -8,7 +8,7 @@ import { Field, Icon, Label, Rule, Skeleton, TextLink, Toggle } from '@/componen
 import { useStore, type GearInput } from '@/data/store';
 import type { CatalogProduct, GearType } from '@/data/types';
 import { DEFAULT_LIFESPAN, GEAR_LABEL, GEAR_TYPES } from '@/lib/gear';
-import { colors, gutter, touch, type } from '@/lib/theme';
+import { colors, gutter, touch, type, column } from '@/lib/theme';
 
 const SEARCH_HINT: Record<GearType, string> = {
   board: 'Burton Custom, Jones Mountain Twin…',
@@ -245,7 +245,7 @@ function specLine(p: CatalogProduct): string {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48 },
+  page: { ...column, padding: gutter, paddingBottom: 48 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   row: {
     flexDirection: 'row',

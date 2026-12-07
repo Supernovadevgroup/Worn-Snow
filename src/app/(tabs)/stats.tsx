@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Label, PrimaryButton, Rule } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { gearName, plural, seasonOf, seasonsIn, todayISO } from '@/lib/gear';
-import { colors, fonts, gutter, touch, type } from '@/lib/theme';
+import { colors, fonts, gutter, touch, type, column } from '@/lib/theme';
 
 const MONTHS = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
 
@@ -78,7 +78,7 @@ export default function StatsScreen() {
         <>
           {/* Hero */}
           <View style={styles.heroNumber}>
-            <Text style={[type.hero, { fontSize: 96, lineHeight: 100 }]}>{days.length}</Text>
+            <Text style={[type.hero, { fontSize: 120, lineHeight: 116, letterSpacing: -7 }]}>{days.length}</Text>
             <Text style={[type.label, { marginBottom: 16 }]}>days{'\n'}this season</Text>
           </View>
 
@@ -96,9 +96,17 @@ export default function StatsScreen() {
           </Section>
 
           <Section label="Days per month">
-            {shownMonths.map((m) => (
-              <Bar key={m.label} label={m.label} n={m.n} max={maxMonth} narrow />
-            ))}
+            <View style={styles.columns}>
+              {shownMonths.map((m) => (
+                <View key={m.label} style={styles.col}>
+                  <Text style={[type.monoSmall, { color: m.n ? colors.ink : colors.muted }]}>{m.n || ''}</Text>
+                  <View style={styles.colTrack}>
+                    <View style={[styles.colFill, { height: `${(m.n / maxMonth) * 100}%` }]} />
+                  </View>
+                  <Text style={styles.colLabel}>{m.label}</Text>
+                </View>
+              ))}
+            </View>
           </Section>
 
           <Section label={`Resorts · ${resortCounts.length}`}>
@@ -122,7 +130,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   return (
     <View style={{ marginTop: 32 }}>
       <Label>{label}</Label>
-      <Rule style={{ marginTop: 8, marginBottom: 8 }} />
+      <Rule style={{ marginTop: 8, marginBottom: 8, backgroundColor: colors.ink, height: 1.5 }} />
       {children}
     </View>
   );
@@ -153,14 +161,19 @@ function Bar({ label, n, max, selected, narrow, onPress }: { label: string; n: n
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48 },
+  page: { ...column, padding: gutter, paddingBottom: 48 },
   switcher: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginLeft: -12 },
   chev: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   heroNumber: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 16 },
   barRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingVertical: 6 },
   barLine: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  track: { flex: 1, height: 10, backgroundColor: colors.rule, borderRadius: 2, overflow: 'hidden' },
+  track: { flex: 1, height: 14, backgroundColor: colors.rule, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2 },
+  columns: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 168, paddingTop: 8 },
+  col: { flex: 1, alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' },
+  colTrack: { width: '100%', flex: 1, backgroundColor: colors.rule, borderRadius: 2, justifyContent: 'flex-end', overflow: 'hidden' },
+  colFill: { width: '100%', backgroundColor: colors.ink },
+  colLabel: { fontFamily: fonts.bodySemi, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.muted },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,9 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Camera, Pencil } from 'lucide-react-native';
+import { Pencil } from 'lucide-react-native';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Field, Icon, Label, Rule, SpecRow, TextLink } from '@/components/ui';
+import { Button, Field, Icon, Label, Meter, PhotoBlock, Rule, SpecRow, TextLink } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { CareKind, Gear } from '@/data/types';
 import {
@@ -20,7 +20,7 @@ import {
   needsReplacement,
   plural,
 } from '@/lib/gear';
-import { colors, gutter, radius, touch, type } from '@/lib/theme';
+import { colors, column, gutter, touch, type } from '@/lib/theme';
 
 export default function GearDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -101,18 +101,11 @@ export default function GearDetailScreen() {
         }}
       />
 
-      {g.photoUrl ? (
-        <Image source={{ uri: g.photoUrl }} style={styles.photo} resizeMode="cover" />
-      ) : (
-        <Pressable onPress={() => router.push(`/gear/edit?id=${g.id}`)} style={[styles.photo, styles.photoEmpty]}>
-          <Icon icon={Camera} color={colors.muted} />
-          <Text style={type.small}>Add a photo</Text>
-        </Pressable>
-      )}
+      <PhotoBlock gear={g} aspect={4 / 3} onAdd={() => router.push(`/gear/edit?id=${g.id}`)} />
 
       <View style={{ gap: 2 }}>
         <Label>{GEAR_LABEL[g.type]}{g.retiredAt ? ' · Retired' : ''}</Label>
-        <Text style={[type.title, { fontSize: 30 }]}>{gearName(g)}</Text>
+        <Text style={[type.title, { fontSize: 36, lineHeight: 38 }]}>{gearName(g)}</Text>
         <Text style={type.monoSmall}>
           {[g.size && `Size ${g.size}`, g.modelYear].filter(Boolean).join(' · ')}
         </Text>
@@ -122,7 +115,13 @@ export default function GearDetailScreen() {
       <View style={{ marginTop: 8 }}>
         <View style={styles.heroNumber}>
           <Text style={type.hero}>{used}</Text>
-          <Text style={[type.label, { marginBottom: 12 }]}>days{'\n'}ridden</Text>
+          <Text style={[type.label, { marginBottom: 14 }]}>days{'\n'}ridden</Text>
+        </View>
+        <View style={{ gap: 6, marginTop: 4, marginBottom: 10 }}>
+          <Meter value={lifeUsed(g, rideDays)} height={6} />
+          <Text style={type.monoSmall}>
+            {Math.round(lifeUsed(g, rideDays) * 100)}% of a ~{g.estLifespanDays}-day life
+          </Text>
         </View>
         <Text style={type.body}>{summary}</Text>
       </View>
@@ -228,7 +227,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   return (
     <View style={{ marginTop: 32 }}>
       <Label>{label}</Label>
-      <Rule style={{ marginTop: 8 }} />
+      <Rule style={{ marginTop: 8, backgroundColor: colors.ink, height: 1.5 }} />
       {children}
     </View>
   );
@@ -258,10 +257,8 @@ function SpecSheet({ g, used, life }: { g: Gear; used: number; life: number }) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48, gap: 12 },
+  page: { ...column, padding: gutter, paddingBottom: 48, gap: 12 },
   headerBtn: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius },
-  photoEmpty: { backgroundColor: colors.rule, alignItems: 'center', justifyContent: 'center', gap: 6 },
   heroNumber: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   careRow: {
     flexDirection: 'row',

@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { ChevronDown, ChevronRight, CirclePlus, Plus, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, Label, Notice, PrimaryButton, Rule, TextLink, Thumb } from '@/components/ui';
+import { Icon, Label, Meter, Notice, PhotoBlock, PrimaryButton, Rule, TextLink, Thumb } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { Gear } from '@/data/types';
 import {
@@ -15,11 +15,12 @@ import {
   daysSinceCare,
   daysUsed,
   gearName,
+  lifeUsed,
   plural,
   seasonOf,
   todayISO,
 } from '@/lib/gear';
-import { colors, gutter, radius, touch, type } from '@/lib/theme';
+import { colors, column, fonts, gutter, touch, type } from '@/lib/theme';
 
 export default function LockerScreen() {
   const { gear, rideDays, care, offline, pendingCount, loadSample } = useStore();
@@ -89,14 +90,23 @@ export default function LockerScreen() {
       <View style={styles.hero}>
         <Label>Current setup</Label>
         {board ? (
-          <Pressable onPress={() => router.push(`/gear/${board.id}`)} style={{ gap: 4 }}>
-            {board.photoUrl && (
-              <Image source={{ uri: board.photoUrl }} style={styles.heroPhoto} resizeMode="cover" />
-            )}
-            <Text style={type.h2}>{gearName(board)}{board.size ? ` ${board.size}` : ''}</Text>
+          <Pressable onPress={() => router.push(`/gear/${board.id}`)} style={({ pressed }) => [{ gap: 10 }, pressed && { opacity: 0.85 }]}>
+            <PhotoBlock gear={board} />
+            <View style={styles.heroTitleRow}>
+              <Text style={[type.h2, { flex: 1 }]} numberOfLines={1}>
+                {gearName(board)}
+              </Text>
+              {board.size ? <Text style={type.mono}>{board.size}</Text> : null}
+            </View>
             <View style={styles.heroNumber}>
               <Text style={type.hero}>{boardDays}</Text>
-              <Text style={[type.label, { marginBottom: 12 }]}>days on{'\n'}this board</Text>
+              <Text style={[type.label, { marginBottom: 14 }]}>days on{'\n'}this board</Text>
+            </View>
+            <View style={{ gap: 6 }}>
+              <Meter value={lifeUsed(board, rideDays)} height={6} />
+              <Text style={type.monoSmall}>
+                {Math.round(lifeUsed(board, rideDays) * 100)}% of a ~{board.estLifespanDays}-day life
+              </Text>
             </View>
           </Pressable>
         ) : (
@@ -105,9 +115,12 @@ export default function LockerScreen() {
 
         {board &&
           due.map((kind) => (
-            <Text key={kind} style={[type.bodyStrong, { color: colors.orange }]}>
-              {CARE_LABEL[kind]} due: {plural(daysSinceCare(board, kind, rideDays, care), 'day')} ridden since the last one.
-            </Text>
+            <View key={kind} style={styles.dueLine}>
+              <View style={styles.dueTick} />
+              <Text style={[type.bodyStrong, { color: colors.orange, flex: 1 }]}>
+                {CARE_LABEL[kind]} due. {plural(daysSinceCare(board, kind, rideDays, care), 'day')} ridden since the last one.
+              </Text>
+            </View>
           ))}
 
         <View style={{ marginTop: 4 }}>
@@ -116,7 +129,7 @@ export default function LockerScreen() {
             if (!g) return null;
             return (
               <Pressable key={t} onPress={() => router.push(`/gear/${g.id}`)} style={styles.setupLine}>
-                <Text style={[type.small, { width: 76 }]}>{t === 'bindings' ? 'Bindings' : 'Boots'}</Text>
+                <Text style={[type.label, { width: 84 }]}>{t === 'bindings' ? 'Bindings' : 'Boots'}</Text>
                 <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
                   {gearName(g)}
                 </Text>
@@ -135,10 +148,13 @@ export default function LockerScreen() {
         if (items.length === 0) return null;
         return (
           <View key={cat.label} style={{ marginTop: 28 }}>
-            <Label>{cat.label}</Label>
-            <Rule style={{ marginTop: 8 }} />
+            <View style={styles.catHead}>
+              <Label>{cat.label}</Label>
+              <Text style={type.monoSmall}>{items.length}</Text>
+            </View>
+            <Rule style={{ marginTop: 8, backgroundColor: colors.ink, height: 1.5 }} />
             {items.map((g) => (
-              <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} due={careDue(g, rideDays, care).length > 0} />
+              <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} life={lifeUsed(g, rideDays)} due={careDue(g, rideDays, care)[0]} />
             ))}
           </View>
         );
@@ -151,37 +167,53 @@ export default function LockerScreen() {
             <Icon icon={showRetired ? ChevronDown : ChevronRight} size={20} color={colors.muted} />
           </Pressable>
           <Rule />
-          {showRetired && retired.map((g) => <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} muted />)}
+          {showRetired && retired.map((g) => <GearRow key={g.id} gear={g} days={daysUsed(g, rideDays)} life={lifeUsed(g, rideDays)} muted />)}
         </View>
       )}
     </ScrollView>
   );
 }
 
-function GearRow({ gear: g, days, due, muted }: { gear: Gear; days: number; due?: boolean; muted?: boolean }) {
+function GearRow({ gear: g, days, life, due, muted }: { gear: Gear; days: number; life: number; due?: 'wax' | 'tune'; muted?: boolean }) {
   return (
     <Pressable onPress={() => router.push(`/gear/${g.id}`)} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
       <Thumb gear={g} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: 3 }}>
         <Text style={[type.bodyStrong, muted && { color: colors.muted }]} numberOfLines={1}>
           {gearName(g)}
         </Text>
-        <Text style={type.monoSmall}>
-          {[g.size, g.modelYear].filter(Boolean).join(' · ')}
-          {due ? <Text style={{ color: colors.orange }}>  · care due</Text> : null}
+        <Text style={type.monoSmall} numberOfLines={1}>
+          {[g.size, g.modelYear].filter(Boolean).join(' · ') || ' '}
         </Text>
+        <View style={{ marginTop: 3, maxWidth: 180 }}>
+          <Meter value={life} height={3} />
+        </View>
       </View>
-      <Text style={[type.mono, muted && { color: colors.muted }]}>{days}</Text>
+      <View style={styles.rowRight}>
+        <Text style={[styles.rowDays, muted && { color: colors.muted }]}>{days}</Text>
+        {due ? (
+          <Text style={styles.rowDue}>{due === 'wax' ? 'Wax due' : 'Tune due'}</Text>
+        ) : (
+          <Text style={styles.rowUnit}>days</Text>
+        )}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 40 },
+  page: { ...column, padding: gutter, paddingBottom: 40 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   addGear: { minHeight: touch, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12 },
   hero: { marginTop: 28, marginBottom: 20, gap: 8 },
-  heroPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius, marginVertical: 8 },
+  heroTitleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 6 },
+  dueLine: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  dueTick: { width: 4, alignSelf: 'stretch', backgroundColor: colors.orange, borderRadius: 1 },
+  catHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  rowRight: { alignItems: 'flex-end', minWidth: 56 },
+  rowDays: { fontFamily: fonts.monoSemi, fontSize: 22, color: colors.ink, letterSpacing: -0.5 },
+  rowUnit: { fontFamily: fonts.mono, fontSize: 11, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
+  rowDue: { fontFamily: fonts.monoMedium, fontSize: 11, color: colors.orange, textTransform: 'uppercase', letterSpacing: 0.8 },
   heroNumber: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   setupLine: {
     flexDirection: 'row',
@@ -195,7 +227,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    minHeight: 72,
+    minHeight: 80,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
     borderBottomColor: colors.rule,
   },

@@ -7,7 +7,7 @@ import { Button, Field, InkButton, Label, Toggle } from '@/components/ui';
 import type { GearInput, PhotoPick } from '@/data/store';
 import type { Gear, GearType } from '@/data/types';
 import { DEFAULT_LIFESPAN, GEAR_LABEL, GEAR_TYPES, isValidISODate } from '@/lib/gear';
-import { colors, gutter, radius, type } from '@/lib/theme';
+import { colors, gutter, radius, type, column } from '@/lib/theme';
 
 const SIZE_HINT: Record<GearType, { label: string; placeholder: string }> = {
   board: { label: 'Length (cm)', placeholder: '157W' },
@@ -200,7 +200,7 @@ export function GearForm({ initial, prefill, initialType, header, submitLabel, o
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48, gap: 20 },
+  page: { ...column, padding: gutter, paddingBottom: 48, gap: 20 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -12 },
   pair: { flexDirection: 'row', gap: 12 },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius, backgroundColor: colors.rule },

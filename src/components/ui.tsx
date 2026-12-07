@@ -135,16 +135,51 @@ const THUMB_CODE: Record<Gear['type'], string> = {
   outerwear: 'OUT',
 };
 
-/** Square photo or a plain placeholder block. */
-export function Thumb({ gear, size = 52 }: { gear: Gear; size?: number }) {
+/** Square photo, or the brand initial set like a catalog plate. */
+export function Thumb({ gear, size = 56 }: { gear: Gear; size?: number }) {
   if (gear.photoUrl) {
     return <Image source={{ uri: gear.photoUrl }} style={{ width: size, height: size, borderRadius: radius }} />;
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: colors.rule, justifyContent: 'flex-end', padding: 4 }}>
-      <Text style={{ fontFamily: fonts.monoMedium, fontSize: 10, color: colors.muted }}>
-        {THUMB_CODE[gear.type]}
+    <View style={[s.thumb, { width: size, height: size }]}>
+      <Text style={[s.thumbInitial, { fontSize: size * 0.62, lineHeight: size * 0.72 }]}>
+        {gear.brand.trim().charAt(0).toUpperCase() || '?'}
       </Text>
+      {size >= 48 && <Text style={s.thumbCode}>{THUMB_CODE[gear.type]}</Text>}
+    </View>
+  );
+}
+
+/**
+ * Big photo, or an editorial stand-in: the brand name cropped huge across a snow-grey plate.
+ * `onAdd` shows a quiet "Add a photo" link in the corner.
+ */
+export function PhotoBlock({ gear, aspect = 16 / 9, onAdd }: { gear: Gear; aspect?: number; onAdd?: () => void }) {
+  if (gear.photoUrl) {
+    return <Image source={{ uri: gear.photoUrl }} style={{ width: '100%', aspectRatio: aspect, borderRadius: radius }} resizeMode="cover" />;
+  }
+  return (
+    <View style={[s.plate, { aspectRatio: aspect }]}>
+      <Text style={s.plateMeta}>
+        {[THUMB_CODE[gear.type], gear.size, gear.modelYear].filter(Boolean).join('  ·  ')}
+      </Text>
+      {/* Wide box + the plate's overflow:hidden crops the word cleanly at the edge (no ellipsis). */}
+      <Text style={s.plateWord}>{gear.brand.toUpperCase()}</Text>
+      {onAdd && (
+        <Pressable accessibilityRole="button" onPress={onAdd} style={s.plateAdd} hitSlop={8}>
+          <Text style={[type.small, { color: colors.ink, textDecorationLine: 'underline' }]}>Add a photo</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Thin wear meter: ink on a #D9D7D0 track, orange once it's nearly used up. */
+export function Meter({ value, height = 4, warnAt = 0.85 }: { value: number; height?: number; warnAt?: number }) {
+  const v = Math.max(0, Math.min(1, value));
+  return (
+    <View style={{ height, backgroundColor: colors.rule, borderRadius: height / 2, overflow: 'hidden' }}>
+      <View style={{ width: `${v * 100}%`, height: '100%', backgroundColor: v >= warnAt ? colors.orange : colors.ink }} />
     </View>
   );
 }
@@ -171,7 +206,7 @@ export function Notice({ icon, children }: { icon?: LucideIcon; children: ReactN
 
 export const s = StyleSheet.create({
   primary: {
-    minHeight: 60,
+    minHeight: 64,
     backgroundColor: colors.orange,
     borderRadius: radius,
     flexDirection: 'row',
@@ -229,4 +264,32 @@ export const s = StyleSheet.create({
     borderBottomColor: colors.rule,
   },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  thumb: {
+    borderRadius: radius,
+    backgroundColor: colors.rule,
+    justifyContent: 'center',
+    paddingLeft: 7,
+    overflow: 'hidden',
+  },
+  thumbInitial: { fontFamily: fonts.heading, color: colors.ink, letterSpacing: -1 },
+  thumbCode: { position: 'absolute', right: 4, bottom: 3, fontFamily: fonts.monoMedium, fontSize: 9, color: colors.muted },
+  plate: {
+    width: '100%',
+    borderRadius: radius,
+    backgroundColor: colors.rule,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  plateMeta: { position: 'absolute', top: 12, left: 14, fontFamily: fonts.monoMedium, fontSize: 12, color: colors.muted, letterSpacing: 0.5 },
+  plateWord: {
+    fontFamily: fonts.heading,
+    fontSize: 132,
+    lineHeight: 120,
+    letterSpacing: -4,
+    color: colors.snow,
+    marginLeft: -6,
+    marginBottom: -18,
+    width: 1600,
+  },
+  plateAdd: { position: 'absolute', top: 6, right: 12, minHeight: 32, justifyContent: 'center' },
 });

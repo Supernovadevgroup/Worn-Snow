@@ -28,6 +28,9 @@ export const radius = 3;
 export const touch = 48;
 export const gutter = 20;
 
+/** Content column: full width on phones, capped and centered on tablets and web. */
+export const column = { width: '100%' as const, maxWidth: 620, alignSelf: 'center' as const };
+
 export const type = StyleSheet.create({
   title: { fontFamily: fonts.heading, fontSize: 40, letterSpacing: -0.5, color: colors.ink, textTransform: 'uppercase' },
   h2: { fontFamily: fonts.headingBold, fontSize: 26, letterSpacing: -0.2, color: colors.ink },
@@ -43,5 +46,5 @@ export const type = StyleSheet.create({
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
   mono: { fontFamily: fonts.monoMedium, fontSize: 16, color: colors.ink },
   monoSmall: { fontFamily: fonts.mono, fontSize: 13, color: colors.muted },
-  hero: { fontFamily: fonts.monoSemi, fontSize: 72, lineHeight: 76, letterSpacing: -3, color: colors.ink },
+  hero: { fontFamily: fonts.monoSemi, fontSize: 88, lineHeight: 88, letterSpacing: -5, color: colors.ink },
 });

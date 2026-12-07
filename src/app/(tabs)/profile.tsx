@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Label, Notice, Rule, SpecRow, TextLink } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { CARE_INTERVALS, money, plural } from '@/lib/gear';
-import { gutter, type } from '@/lib/theme';
+import { colors, column, gutter, type } from '@/lib/theme';
 
 export default function ProfileScreen() {
   const { gear, rideDays, offline, pendingCount } = useStore();
@@ -63,12 +63,12 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   return (
     <View style={{ marginTop: 32 }}>
       <Label>{label}</Label>
-      <Rule style={{ marginTop: 8, marginBottom: 8 }} />
+      <Rule style={{ marginTop: 8, marginBottom: 8, backgroundColor: colors.ink, height: 1.5 }} />
       {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48 },
+  page: { ...column, padding: gutter, paddingBottom: 48 },
 });

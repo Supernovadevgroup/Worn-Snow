@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { Label, Rule, SpecRow, TextLink } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { daysUsed, GEAR_LABEL, gearName, plural } from '@/lib/gear';
-import { gutter, type } from '@/lib/theme';
+import { column, gutter, type } from '@/lib/theme';
 
 /** Placeholder for the planned Evo partnership. Understated on purpose: no Evo branding. */
 export default function ReplaceScreen() {
@@ -13,7 +13,7 @@ export default function ReplaceScreen() {
   const g = gear.find((x) => x.id === id);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ ...column, padding: gutter, gap: 16 }}>
       <Text style={type.body}>
         Ordering replacement gear through Evo is coming soon. When it’s ready, this page will show options that
         match what you ride now.

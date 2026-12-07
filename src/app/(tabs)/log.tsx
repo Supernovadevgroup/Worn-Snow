@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Field, Icon, InkButton, Label, Notice, PrimaryButton, Rule, TextLink, Toggle } from '@/components/ui';
+import { Field, Icon, InkButton, Label, Notice, PrimaryButton, Rule, TextLink, Thumb, Toggle } from '@/components/ui';
 import { useStore } from '@/data/store';
 import type { Conditions } from '@/data/types';
-import { CATEGORIES, formatDate, gearName, lastSetupIds, shiftDate, todayISO } from '@/lib/gear';
-import { colors, gutter, touch, type } from '@/lib/theme';
+import { CATEGORIES, formatDate, GEAR_LABEL, gearName, lastSetupIds, plural, shiftDate, todayISO } from '@/lib/gear';
+import { colors, gutter, touch, type, column } from '@/lib/theme';
 
 const CONDITIONS: Conditions[] = ['powder', 'groomers', 'ice', 'slush', 'park'];
 
@@ -99,7 +99,7 @@ export default function LogDayScreen() {
         />
         <Text style={type.small}>
           {formatDate(today)} · {resortName(defaultResort)} ·{' '}
-          {active.filter((g) => defaultSetup.includes(g.id)).map(gearName).join(', ')}
+          {plural(active.filter((g) => defaultSetup.includes(g.id)).length, 'piece')} of gear
         </Text>
         {loggedToday && !done && <Text style={type.small}>You already logged a day today.</Text>}
       </View>
@@ -165,7 +165,18 @@ export default function LogDayScreen() {
           );
         })
       ) : (
-        <Text style={type.body}>{setupGear.length ? setupGear.map(gearName).join(', ') : 'Nothing picked.'}</Text>
+        <View>
+          {setupGear.length === 0 && <Text style={type.body}>Nothing picked.</Text>}
+          {setupGear.map((g) => (
+            <View key={g.id} style={styles.setupRow}>
+              <Thumb gear={g} size={36} />
+              <Text style={[type.bodyStrong, { flex: 1 }]} numberOfLines={1}>
+                {gearName(g)}
+              </Text>
+              <Text style={type.label}>{GEAR_LABEL[g.type]}</Text>
+            </View>
+          ))}
+        </View>
       )}
 
       {/* Conditions */}
@@ -199,10 +210,18 @@ export default function LogDayScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: gutter, paddingBottom: 48 },
+  page: { ...column, padding: gutter, paddingBottom: 48 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   chev: { width: touch, height: touch, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fieldLabel: { marginTop: 24, marginBottom: 8 },
   setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  setupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.rule,
+  },
 });
